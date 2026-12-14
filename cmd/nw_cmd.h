@@ -15,6 +15,11 @@
  *     wifi join                 the same with the credentials the application supplies
  *                               (nw_cmd_setCredentials), e.g. the ones it keeps in a store
  *     wifi leave                disconnect and stop reconnecting
+ *     wifi ap                   (NW_CFG_SOFTAP) the soft AP: ssid, channel, security, the
+ *                               stations with their rssi
+ *     wifi ap start [<ssid> [psk|-]]  stop the station and start the AP; defaults from
+ *                               nw_config.h (nornSpot, WPA2), `-` for an open AP
+ *     wifi ap stop              stop the AP, back to station mode
  *
  * The command knows nothing of where credentials live. An application that stores them
  * (nornStore, say) wires the two together with one callback; the module stays

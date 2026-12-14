@@ -2,19 +2,19 @@
 #define NW_INCLUDED
 /**
  * @file nw.h
- * nornWIF: the ESP32's WiFi radio under nornOS, without FreeRTOS or ESP-IDF, as a
- * station. Espressif's binary radio libraries run on an adapter over the nornOS
- * primitives (nw_osi.c); this is the small API an application uses. Everything below
- * except nw_init is called from a task after rtos_start.
+ * nornWIF: a WiFi station (and soft AP) under nornOS, the same small API on two chips.
+ * On the ESP32 Espressif's binary radio libraries run on an adapter over the nornOS
+ * primitives (nw/esp32, nw_osi.c), on the Pico 2 W's CYW43439 the vendored cyw43-driver
+ * over a bus and OS layer of ours (nw/cyw43); nornwif.mk picks the backend from BOARD.
+ * Everything below except nw_init is called from a task after rtos_start.
  *
- * Errors are ESP-IDF's esp_err_t: 0 is ESP_OK, see esp_err.h and esp_wifi.h.
+ * Errors are nw_err_t: NW_OK is 0 (nw_types.h; the Espressif names remain as aliases).
  */
 
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
-#include "esp_err.h"
-#include "esp_wifi_types.h"
+#include "nw_types.h"
 #include "nw_config.h"
 #include "rtos.h"
 
@@ -23,45 +23,47 @@
     application's `log` command and log_setLevel(): `{ "wifi", &nw_log_level }`. */
 extern uint8_t nw_log_level;
 
-/** Application callback for WiFi events: \a id is a wifi_event_t (WIFI_EVENT_STA_START,
-    WIFI_EVENT_SCAN_DONE, WIFI_EVENT_STA_CONNECTED, WIFI_EVENT_STA_DISCONNECTED, ...)
-    and \a data the matching wifi_event_* structure, or NULL. Runs in the service task;
-    the WiFi API may be called from it. */
+/** Application callback for WiFi events: \a id is an NW_EVENT_* (NW_EVENT_STA_START,
+    NW_EVENT_SCAN_DONE, NW_EVENT_STA_CONNECTED, NW_EVENT_STA_DISCONNECTED, ...) and \a data
+    the matching nw_event* structure (nw_types.h), or NULL. Runs in the service task; the
+    WiFi API may be called from it. */
 typedef void (*nw_eventFunc_t)(int32_t id, const void *data, void *arg);
 
 /** Before rtos_start: creates the radio and service tasks (NW_CFG_TASK_WIFI and
-    NW_CFG_TASK_SERVICE) and gives the kernel heap the spare region of RAM the image
-    never uses (NW_HEAP_SPARE_START, about 110 KB); the radio needs about 60 KB of it. An
-    application that wants the heap elsewhere calls nw_initHeap() instead. */
+    NW_CFG_TASK_SERVICE) and, on the ESP32, gives the kernel heap the spare region of RAM
+    the image never uses (NW_HEAP_SPARE_START, about 110 KB); the radio needs about 60 KB
+    of it. The CYW43 needs no heap. An application that wants the heap elsewhere calls
+    nw_initHeap() instead. */
 void nw_init(void);
 
 /** nw_init() with the kernel heap at \a heap, \a heapSize bytes; NULL for no heap of
     nornWIFI's making (the application made one). */
 void nw_initHeap(void *heap, size_t heapSize);
 
-/** Power the radio, initialise the library and start station mode. The station MAC
-    comes from the efuse; the nornNET device (NW_CFG_NORNNET) is registered. */
-esp_err_t nw_start(void);
+/** Power the radio, initialise the library (on the CYW43: load its firmware) and start
+    station mode. The station MAC comes from the chip; the nornNET device (NW_CFG_NORNNET)
+    is registered. */
+nw_err_t nw_start(void);
 
 /** Scan all channels, blocking; fills up to *pCount records, strongest first, and sets
     *pCount to the number returned. */
-esp_err_t nw_scan(wifi_ap_record_t *pRecords, uint16_t *pCount, uint32_t timeoutMs);
+nw_err_t nw_scan(nw_apRecord_t *pRecords, uint16_t *pCount, uint32_t timeoutMs);
 
 /** Connect to \a ssid; \a password NULL or empty for an open network. Blocks until
-    associated (ESP_OK), refused (ESP_FAIL, see the disconnect reason in the event) or
-    \a timeoutMs elapsed (ESP_ERR_TIMEOUT). After ESP_OK the station keeps the link up
+    associated (NW_OK), refused (NW_FAIL, see the disconnect reason in the event) or
+    \a timeoutMs elapsed (NW_ERR_TIMEOUT). After NW_OK the station keeps the link up
     by itself (NW_CFG_RECONNECT) until nw_disconnect; after an error nothing more
     happens. */
-esp_err_t nw_connect(const char *ssid, const char *password, uint32_t timeoutMs);
+nw_err_t nw_connect(const char *ssid, const char *password, uint32_t timeoutMs);
 
-/** The same without waiting: the outcome arrives as WIFI_EVENT_STA_CONNECTED or
-    WIFI_EVENT_STA_DISCONNECTED (nw_onEvent), and from here on the station reconnects
+/** The same without waiting: the outcome arrives as NW_EVENT_STA_CONNECTED or
+    NW_EVENT_STA_DISCONNECTED (nw_onEvent), and from here on the station reconnects
     by itself after every loss, at once the first time and then with a growing delay,
     until nw_disconnect. */
-esp_err_t nw_connectStart(const char *ssid, const char *password);
+nw_err_t nw_connectStart(const char *ssid, const char *password);
 
 /** Leave the network and stop reconnecting. */
-esp_err_t nw_disconnect(void);
+nw_err_t nw_disconnect(void);
 
 bool nw_isConnected(void);
 
@@ -75,7 +77,7 @@ uint8_t nw_linkState(void);
     start value); switching it on while the link is down starts an attempt. */
 void nw_setReconnect(bool on);
 
-/** The reason code of the last WIFI_EVENT_STA_DISCONNECTED (wifi_err_reason_t), 0 if none. */
+/** The reason code of the last NW_EVENT_STA_DISCONNECTED (NW_REASON_*), 0 if none. */
 uint8_t nw_lastDisconnectReason(void);
 
 /** RSSI of the associated access point in dBm, 0 when not connected. */
@@ -83,6 +85,11 @@ int8_t nw_rssi(void);
 
 /** The station MAC address, valid after nw_start. */
 const uint8_t *nw_mac(void);
+
+#if NW_BACKEND_CYW43
+/** The Pico 2 W's LED hangs on the radio chip's GPIO 0: on or off, after nw_start. */
+void nw_led(bool on);
+#endif
 
 /** Register the application's event callback (one). */
 void nw_onEvent(nw_eventFunc_t cb, void *arg);
@@ -118,7 +125,7 @@ struct nn_iface;
 /** nw_start() plus the one interface most applications have: the module's nn_iface_t on
     the station device with no address yet, for nw_dhcp() to fill. nw_netdev() and
     nn_ifaceAdd remain for an application that wants more. */
-esp_err_t nw_startNet(void);
+nw_err_t nw_startNet(void);
 
 /** Start DHCP on nw_startNet()'s interface and wait up to \a waitMs for an address (0:
     return at once; nw_dhcpBound() says when it arrived). The client keeps the lease
@@ -126,18 +133,19 @@ esp_err_t nw_startNet(void);
     connected (nw_connect(), or nw_isConnected() after nw_connectStart()).
     @return ESP_OK when bound within the time, ESP_ERR_TIMEOUT when not yet,
             ESP_FAIL if the client could not start. */
-esp_err_t nw_dhcp(uint32_t waitMs);
+nw_err_t nw_dhcp(uint32_t waitMs);
 
 /** True once nw_dhcp()'s client holds an address. */
 bool nw_dhcpBound(void);
 
 /** Release the lease and clear the address (DHCPRELEASE); nw_dhcp() starts over. */
-esp_err_t nw_dhcpStop(void);
+nw_err_t nw_dhcpStop(void);
 
 /** nw_startNet()'s interface (its addr, mask and gw), or NULL before nw_startNet(). */
 const struct nn_iface *nw_iface(void);
 #endif
 
+#if NW_BACKEND_ESP32
 /* Internal RAM of the ESP32 the nornOS image does not use: the second SRAM bank behind
    the ROM's data, free once the ROM loader has run. 113 KB, DMA capable. */
 #if RTOS_CFG_SMP
@@ -150,5 +158,71 @@ const struct nn_iface *nw_iface(void);
 # define NW_HEAP_SPARE_START    ((void *)0x3FFE4350ul)
 # define NW_HEAP_SPARE_SIZE     (0x40000000ul - 0x3FFE4350ul)
 #endif
+#endif  /* NW_BACKEND_ESP32 */
+
+/* ---- the soft AP (NW_CFG_SOFTAP, make NW_SOFTAP=1; nw/nw_ap.c) ------------------------ */
+
+#if NW_CFG_SOFTAP
+#if NW_CFG_NORNNET
+#include "nn_ip.h"
+#endif
+
+/** What the AP announces. NULL fields take the NW_CFG_SOFTAP_* defaults; an empty
+    password makes the AP open, otherwise WPA2-PSK (8 to 63 bytes; on the ESP32 it needs
+    NW_CFG_SOFTAP_WPA2, the default with the AP; the CYW43 has it in its firmware). */
+typedef struct nw_apConfig
+{
+    const char *ssid;           /**< 1..32 bytes; NULL: NW_CFG_SOFTAP_SSID */
+    const char *password;       /**< NULL: NW_CFG_SOFTAP_PSK; "": open */
+    uint8_t channel;            /**< 1..13; 0: NW_CFG_SOFTAP_CHANNEL */
+    uint8_t maxStations;        /**< 1..10; 0: NW_CFG_SOFTAP_MAX_STA */
+    bool hidden;                /**< true: the SSID is not in the beacons */
+} nw_apConfig_t;
+
+/** Stop the station (it leaves its network and stops reconnecting) and start the AP;
+    blocks until the AP is up (NW_EVENT_AP_START, within 5 s) or failed. After
+    nw_start(), from a task. NULL: every default. The AP is one mode: nw_apStop()
+    brings the station back; the two do not run side by side. */
+nw_err_t nw_apStart(const nw_apConfig_t *pCfg);
+
+/** Stop the AP (its stations are deauthenticated) and return to station mode, as after
+    nw_start(): the application may nw_connect() again. */
+nw_err_t nw_apStop(void);
+
+bool nw_apIsUp(void);
+/** Stations associated right now. */
+uint8_t nw_apStations(void);
+const uint8_t *nw_apMac(void);
+const char *nw_apSsid(void);
+uint8_t nw_apChannel(void);
+bool nw_apIsOpen(void);
+/** The associated stations with their RSSI (nw_staList_t: num, sta[].mac, sta[].rssi; the
+    CYW43 gives no RSSI, 0). */
+nw_err_t nw_apStationList(nw_staList_t *pList);
+
+typedef struct nw_apStats
+{
+    uint8_t stations;
+    uint32_t joins, leaves;                     /**< Associations and departures since start. */
+    uint32_t wrongPasswords;                    /**< Four-way handshakes that failed on the MIC. */
+    uint32_t rxFrames, rxDropped, txFrames, txErrors;   /**< The AP's nornNET device. */
+} nw_apStats_t;
+void nw_apGetStats(nw_apStats_t *pStats);
+
+#if NW_CFG_NORNNET
+/** The AP's nornNET device (NW_CFG_SOFTAP_DEV_NAME), registered by nw_apStart; its link
+    is up while the AP runs. The application adds an interface with a static address, or
+    takes nw_apStartNet(). */
+struct nn_netdev *nw_apNetdev(void);
+
+/** nw_apStart() plus an interface with the static address  addr /  mask on the AP
+    device (no gateway): the address the stations reach the board at, and the one a DHCP
+    server hands out from. */
+nw_err_t nw_apStartNet(const nw_apConfig_t *pCfg, nn_ip4_t addr, nn_ip4_t mask);
+
+/** nw_apStartNet()'s interface, or NULL before it. */
+const struct nn_iface *nw_apIface(void);
+#endif
+#endif  /* NW_CFG_SOFTAP */
 
 #endif  /* NW_INCLUDED */

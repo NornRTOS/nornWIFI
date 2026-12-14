@@ -1,6 +1,6 @@
 /**
  * @file nw01_scan.c
- * nw01: the ESP32 radio under nornOS. Starts the station, scans twice and prints the
+ * nw01: the radio under nornOS. Starts the station, scans twice and prints the
  * access points found, then the counters. Passes when the station started, both scans
  * returned and at least one access point was seen.
  */
@@ -10,7 +10,6 @@
 #include "uart.h"
 #include "nw.h"
 #include "nw_internal.h"
-#include "esp_wifi.h"
 
 #define TASK_TEST       1
 #define RECORDS         16
@@ -60,7 +59,7 @@ static void testTask(void *arg)
     char line[96];
     (void)arg;
 
-    nw_puts("nw01: the ESP32 radio under nornOS\r\n");
+    nw_puts("nw01: the radio under nornOS\r\n");
     nw_onEvent(onEvent, NULL);
     expect("nw_start", nw_start() == ESP_OK);
 

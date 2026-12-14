@@ -18,7 +18,9 @@
 #include "nn_dns.h"
 #include "nn_tcp.h"
 #include "nw_secrets.h"
-#include "esp_wifi.h"
+#if NW_BACKEND_ESP32
+#include "esp_wifi.h"            /* the NW02_SNIFF and NW02_RATES experiments */
+#endif
 
 #ifndef NW_SECRET_HOST
 # define NW_SECRET_HOST     ""          /* "10.0.0.5:18080" serves tools/ with http.server */

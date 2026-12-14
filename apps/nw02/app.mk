@@ -1,8 +1,8 @@
 # nw02: join the access point named in nw_secrets.h (WPA2 personal or open), get an
 # address by DHCP through nornNET, ping the gateway and fetch a page from the host.
 # Board only. Copy nw_secrets.example.h to nw_secrets.h (ignored by git) first.
-BOARD        = esp32
-ONLY_BOARDS  = esp32
+BOARD       ?= esp32
+ONLY_BOARDS  = esp32 pico2w
 NW_BOARD_ONLY = 1
 NW_MON_SECS  = 40
 NORNNET_DIR  = $(abspath $(dir $(lastword $(MAKEFILE_LIST)))../../../nornNET)

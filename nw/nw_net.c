@@ -28,32 +28,32 @@ static void onDhcp(nn_dhcp_t *pClient, bool bound, void *arg)
         rtos_semGive(&_bound);
 }
 
-esp_err_t nw_startNet(void)
+nw_err_t nw_startNet(void)
 {
-    const esp_err_t err = nw_start();
-    if(err != ESP_OK)
+    const nw_err_t err = nw_start();
+    if(err != NW_OK)
         return err;
     if(nn_ifaceAdd(nw_netdev(), &_iface, nn_ipAny(), nn_ipAny(), nn_ipAny()) != NN_OK)
-        return ESP_FAIL;
+        return NW_FAIL;
     _started = true;
-    return ESP_OK;
+    return NW_OK;
 }
 
-esp_err_t nw_dhcp(uint32_t waitMs)
+nw_err_t nw_dhcp(uint32_t waitMs)
 {
     if(!_started)
-        return ESP_FAIL;
+        return NW_FAIL;
     if(!_dhcpStarted)
     {
         if(nn_dhcpStart(&_dhcp, &_iface, onDhcp, NULL) != NN_OK)
-            return ESP_FAIL;
+            return NW_FAIL;
         _dhcpStarted = true;
     }
     if(nn_dhcpIsBound(&_dhcp))
-        return ESP_OK;
+        return NW_OK;
     if(waitMs == 0)
-        return ESP_ERR_TIMEOUT;
-    return rtos_semTake(&_bound, RTOS_MS(waitMs))  ||  nn_dhcpIsBound(&_dhcp) ? ESP_OK : ESP_ERR_TIMEOUT;
+        return NW_ERR_TIMEOUT;
+    return rtos_semTake(&_bound, RTOS_MS(waitMs))  ||  nn_dhcpIsBound(&_dhcp) ? NW_OK : NW_ERR_TIMEOUT;
 }
 
 bool nw_dhcpBound(void)
@@ -61,12 +61,12 @@ bool nw_dhcpBound(void)
     return _started  &&  nn_dhcpIsBound(&_dhcp);
 }
 
-esp_err_t nw_dhcpStop(void)
+nw_err_t nw_dhcpStop(void)
 {
     if(!_dhcpStarted)
-        return ESP_FAIL;
+        return NW_FAIL;
     _dhcpStarted = false;
-    return nn_dhcpStop(&_dhcp) == NN_OK ? ESP_OK : ESP_FAIL;
+    return nn_dhcpStop(&_dhcp) == NN_OK ? NW_OK : NW_FAIL;
 }
 
 const nn_iface_t *nw_iface(void)

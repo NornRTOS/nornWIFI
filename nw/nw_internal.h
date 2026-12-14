@@ -97,6 +97,13 @@ uint32_t nw_random(void);
     application's callback. */
 void nw_wifi_event(int32_t id, const void *data, size_t size);
 
+/* --- nw_ap.c ----------------------------------------------------------------------- */
+
+#if NW_CFG_SOFTAP
+/** The AP events (WIFI_EVENT_AP_*), from nw_wifi_event in the service task. */
+void nw_ap_event(int32_t id, const void *data);
+#endif
+
 /* --- nw_netdev.c ------------------------------------------------------------------- */
 
 #if NW_CFG_NORNNET

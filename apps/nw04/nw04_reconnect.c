@@ -22,6 +22,10 @@
 #include "nn_net.h"
 #include "nn_ip.h"
 #include "nn_icmp.h"
+
+#ifndef NW_SECRET_HOST
+# define NW_SECRET_HOST     ""          /* as nw02: without a host the TCP check is skipped */
+#endif
 #include "nn_dhcp.h"
 #include "nn_tcp.h"
 #include "../nw02/nw_secrets.h"

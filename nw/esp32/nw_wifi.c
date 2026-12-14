@@ -180,6 +180,15 @@ void nw_wifi_event(int32_t id, const void *data, size_t size)
         }
         break;
     }
+#if NW_CFG_SOFTAP
+    case WIFI_EVENT_AP_START:
+    case WIFI_EVENT_AP_STOP:
+    case WIFI_EVENT_AP_STACONNECTED:
+    case WIFI_EVENT_AP_STADISCONNECTED:
+    case WIFI_EVENT_AP_WRONG_PASSWORD:
+        nw_ap_event(id, data);
+        break;
+#endif
     default:
         NW_LOGD(TAG, "event %ld", (long)id);
         break;

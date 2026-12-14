@@ -155,6 +155,41 @@
 # define NW_CFG_RECONNECT_MAX_MS 60000ul
 #endif
 
+/** 1: the soft AP (nw_ap.c, nw_apStart) is compiled; set by nornwif.mk for NW_SOFTAP=1
+    in app.mk, which also builds the supplicant's hostapd part for WPA2 on the AP
+    (NW_CFG_SOFTAP_WPA2, NW_SOFTAP_WPA2=0 leaves it out: open AP only). 0: nothing of the
+    AP is in the image. The portal plan (nornInternal/nornRTOS/portal_plan.md) is the user. */
+#ifndef NW_CFG_SOFTAP
+# define NW_CFG_SOFTAP          0
+#endif
+#ifndef NW_CFG_SOFTAP_WPA2
+# define NW_CFG_SOFTAP_WPA2     NW_CFG_SOFTAP
+#endif
+/** Name and password the AP takes when the application gives none (nw_apConfig_t with
+    NULL fields, or NULL). The password must be 8 to 63 bytes (WPA2-PSK) or empty (open);
+    a product changes it. */
+#ifndef NW_CFG_SOFTAP_SSID
+# define NW_CFG_SOFTAP_SSID     "nornSpot"
+#endif
+#ifndef NW_CFG_SOFTAP_PSK
+# if NW_CFG_SOFTAP_WPA2
+#  define NW_CFG_SOFTAP_PSK     "nornSpot"
+# else
+#  define NW_CFG_SOFTAP_PSK     ""          /* no hostapd part in the image: open by default */
+# endif
+#endif
+#ifndef NW_CFG_SOFTAP_CHANNEL
+# define NW_CFG_SOFTAP_CHANNEL  1
+#endif
+/** Stations the AP accepts at once, 1..10 (the library's limit for the ESP32). */
+#ifndef NW_CFG_SOFTAP_MAX_STA
+# define NW_CFG_SOFTAP_MAX_STA  4
+#endif
+/** Name of the AP's nornNET device. */
+#ifndef NW_CFG_SOFTAP_DEV_NAME
+# define NW_CFG_SOFTAP_DEV_NAME "ap0"
+#endif
+
 /** 1: build the nornNET network device (set by nornwif.mk when NORNNET_DIR is defined). */
 #ifndef NW_CFG_NORNNET
 # define NW_CFG_NORNNET         0

@@ -971,6 +971,15 @@ static int32_t eventPost(const char *eventBase, int32_t eventId, void *eventData
     return ESP_OK;
 }
 
+#if NW_CFG_SOFTAP
+/* The hostapd part of the supplicant posts WIFI_EVENT_AP_WRONG_PASSWORD through ESP-IDF's
+   event API; the library's own events come through the table above. */
+esp_err_t esp_event_post(const char *eventBase, int32_t eventId, const void *eventData, size_t eventDataSize, uint32_t ticksToWait)
+{
+    return eventPost(eventBase, eventId, (void *)eventData, eventDataSize, ticksToWait);
+}
+#endif
+
 static void runEvents(void)
 {
     for(;;)
